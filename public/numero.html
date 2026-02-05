@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔢 Numero Estratto</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .numero-container {
+            text-align: center;
+        }
+
+        .nessun-numero {
+            color: var(--bianco);
+            font-size: 2em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="numero-container">
+        <div id="numeroDisplay"></div>
+    </div>
+
+    <script>
+        // Ottieni room_id dall'URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('room');
+
+        // Carica ultimo numero
+        async function caricaUltimoNumero() {
+            try {
+                let url = '/api/ultimo-numero';
+
+                // Se c'è un room_id, usa l'endpoint specifico della stanza
+                if (roomId) {
+                    url = `/api/rooms/${encodeURIComponent(roomId)}/ultimo-numero`;
+                }
+
+                const res = await fetch(url);
+                const data = await res.json();
+
+                const display = document.getElementById('numeroDisplay');
+
+                if (data.numero) {
+                    display.innerHTML = `
+            <div class="numero-display">
+              <div class="numero">${data.numero}</div>
+            </div>
+          `;
+                } else {
+                    display.innerHTML = `
+            <p class="nessun-numero">In attesa di estrazione...</p>
+          `;
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+                document.getElementById('numeroDisplay').innerHTML = `
+                    <p class="nessun-numero">Errore caricamento numero</p>
+                `;
+            }
+        }
+
+        // Carica al caricamento pagina
+        caricaUltimoNumero();
+
+        // Aggiorna ogni 2 secondi
+        setInterval(caricaUltimoNumero, 2000);
+    </script>
+</body>
+
+</html>

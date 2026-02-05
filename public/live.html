@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔴 LIVE - Tombola</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        :root {
+            --theme-color: #d32f2f;
+            /* Colore tema (usato per bordi, numeri, ecc) */
+        }
+
+        body {
+            /* SFONDO SEMPRE ROSSO NATALIZIO (Richiesta Utente) */
+            background: radial-gradient(circle at center, #b71c1c 0%, #880e4f 100%);
+            min-height: 100vh;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .live-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 2rem;
+        }
+
+        /* Header e Stato */
+        .live-header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            border-top: 5px solid white;
+        }
+
+        .room-title h1 {
+            margin: 0;
+            font-size: 2rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            color: white;
+        }
+
+        .room-meta {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        /* Colonna Sinistra: Numero e Leaderboard */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .current-number-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 2rem;
+            text-align: center;
+            color: #333;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 300px;
+            position: relative;
+            overflow: hidden;
+            border: 4px solid var(--theme-color);
+        }
+
+        .current-number {
+            font-size: 10rem;
+            font-weight: 800;
+            color: var(--theme-color);
+            line-height: 1;
+            text-shadow: 4px 4px 0px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        @keyframes popIn {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+
+            50% {
+                transform: scale(1.4);
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .current-number.pop {
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .leaderboard-card {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            padding: 1.5rem;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .leaderboard-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            align-items: center;
+        }
+
+        .leaderboard-item:first-child {
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #ffd700;
+            /* Gold */
+        }
+
+        /* Colonna Destra: Tabellone */
+        .board-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 2rem;
+            color: #333;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .tombola-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 8px;
+        }
+
+        .grid-number {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-radius: 8px;
+            background: #f0f0f0;
+            color: #ccc;
+            transition: all 0.3s;
+        }
+
+        .grid-number.active {
+            background: var(--theme-color);
+            color: white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        /* Notifiche Vincita */
+        .win-notification {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(255, 215, 0, 0.95);
+            color: #333;
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        .win-notification.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            text-transform: uppercase;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .status-lobby {
+            background: #f1c40f;
+            color: #333;
+        }
+
+        .status-live {
+            background: #2ecc71;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        .status-terminata {
+            background: #e74c3c;
+            color: white;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 10px rgba(46, 204, 113, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+            }
+        }
+
+        /* Modal e varie */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            text-align: center;
+            color: #333;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .qr-image {
+            width: 100%;
+            max-width: 300px;
+            margin: 1rem 0;
+        }
+
+        .btn-share {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid white;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .btn-close {
+            background: #333;
+            color: white;
+            padding: 0.5rem 2rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .live-container {
+                grid-template-columns: 1fr;
+            }
+
+            .current-number {
+                font-size: 8rem;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .tombola-grid {
+                grid-template-columns: repeat(5, 1fr);
+                gap: 5px;
+            }
+
+            .current-number {
+                font-size: 5rem;
+            }
+
+            .grid-number {
+                font-size: 0.9rem;
+            }
+
+            .live-container {
+                padding: 1rem;
+            }
+
+            .live-header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="live-container">
+        <!-- Header -->
+        <header class="live-header">
+            <div class="room-title">
+                <h1 id="roomName">Caricamento...</h1>
+                <small id="roomId">ID: ...</small>
+            </div>
+            <div class="room-meta">
+                <span id="statusBadge" class="status-badge status-lobby">LOBBY</span>
+                <button class="btn-share" onclick="showShareModal()">📱 Condividi</button>
+            </div>
+        </header>
+
+        <!-- Sinistra: Numero e Leaderboard -->
+        <div class="left-panel">
+            <div class="current-number-card">
+                <div style="font-size: 1.2rem; color: #777; margin-bottom: 1rem;">NUMERO ESTRATTO</div>
+                <div id="currentNumber" class="current-number">-</div>
+            </div>
+
+            <div class="leaderboard-card">
+                <h3
+                    style="margin-top: 0; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 0.5rem;">
+                    🏆 Classifica Live</h3>
+                <ul class="leaderboard-list" id="leaderboardList">
+                    <li style="text-align: center; color: #ddd; font-style: italic;">In attesa di vincitori...</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Destra: Tabellone -->
+        <div class="board-card">
+            <h2 style="margin-bottom: 1.5rem; text-align: center;">Tabellone</h2>
+            <div class="tombola-grid" id="tombolaGrid"></div>
+        </div>
+    </div>
+
+    <!-- Notifica Vincita Pop-up -->
+    <div id="winNotification" class="win-notification">
+        <h2 style="font-size: 3rem; margin: 0;">🎉</h2>
+        <h3 id="winUser" style="margin: 10px 0; font-size: 1.5rem;">Nome Utente</h3>
+        <p id="winType" style="font-size: 2rem; font-weight: bold; color: #d32f2f; margin: 0;">AMBO!</p>
+    </div>
+
+    <!-- Modal Condivisione -->
+    <div id="shareModal" class="modal">
+        <div class="modal-content">
+            <h2>📲 Unisciti alla Stanza</h2>
+            <img id="qrImage" class="qr-image" src="" alt="QR Code">
+            <div
+                style="background: #f0f0f0; padding: 10px; border-radius: 8px; margin-bottom: 1rem; word-break: break-all;">
+                <a id="shareLink" href="#" target="_blank">...</a>
+            </div>
+            <button class="btn-close" onclick="closeShareModal()">Chiudi</button>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('room');
+
+        if (!roomId) {
+            alert('Stanza non specificata!');
+            window.location.href = '/rooms-dashboard.html';
+        }
+
+        // Setup Iniziale
+        document.getElementById('roomId').textContent = `ID: ${roomId}`;
+        document.getElementById('shareLink').href = window.location.href;
+        document.getElementById('shareLink').textContent = window.location.href;
+        document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.href)}`;
+
+        // Genera Griglia
+        const grid = document.getElementById('tombolaGrid');
+        for (let i = 1; i <= 90; i++) {
+            const el = document.createElement('div');
+            el.className = 'grid-number';
+            el.id = `num-${i}`;
+            el.textContent = i;
+            grid.appendChild(el);
+        }
+
+        socket.emit('join_room', roomId);
+
+        async function loadInitialData() {
+            try {
+                const roomRes = await fetch(`/api/rooms/${roomId}`);
+                const room = await roomRes.json();
+
+                document.getElementById('roomName').textContent = room.room_name;
+                updateStatus(room.status);
+
+                if (room.theme_color) {
+                    document.documentElement.style.setProperty('--theme-color', room.theme_color);
+                }
+
+                const boardRes = await fetch(`/api/rooms/${roomId}/tabellone`);
+                const board = await boardRes.json();
+                board.forEach(n => {
+                    if (n.chiuso) markNumber(n.numero);
+                });
+
+                const lastRes = await fetch(`/api/rooms/${roomId}/ultimo-numero`);
+                const last = await lastRes.json();
+                if (last.numero) showNumber(last.numero);
+
+                loadLeaderboard();
+
+            } catch (e) { console.error(e); }
+        }
+        loadInitialData();
+
+        async function loadLeaderboard() {
+            try {
+                const res = await fetch(`/api/rooms/${roomId}/leaderboard`);
+                const data = await res.json();
+                renderLeaderboard(data);
+            } catch (e) { console.error(e); }
+        }
+
+        function renderLeaderboard(data) {
+            const list = document.getElementById('leaderboardList');
+            if (!data || data.length === 0) {
+                list.innerHTML = '<li style="text-align: center; color: #ddd; font-style: italic;">Nessun vincitore ancora</li>';
+                return;
+            }
+
+            list.innerHTML = data.slice(0, 10).map((u, i) => `
+                <li class="leaderboard-item">
+                    <span>${i === 0 ? '👑 ' : ''}${u.nome}</span>
+                    <span>
+                        ${u.badge.map(b => getBadgeIcon(b)).join(' ')}
+                        <strong>${u.punti_totali}</strong> pt
+                    </span>
+                </li>
+            `).join('');
+        }
+
+        function getBadgeIcon(type) {
+            const icons = { 'ambo': '🥈', 'terno': '🥉', 'quaterna': '🍀', 'cinquina': '🖐️', 'tombola': '🏆' };
+            return icons[type] || '🎗️';
+        }
+
+        // ========== SOCKET EVENTS ==========
+
+        socket.on('numero_estratto', (data) => {
+            showNumber(data.numero);
+            markNumber(data.numero);
+        });
+
+        socket.on('aggiorna_tabellone', (data) => {
+            data.chiuso ? markNumber(data.numero) : unmarkNumber(data.numero);
+        });
+
+        socket.on('update_leaderboard', (data) => {
+            renderLeaderboard(data);
+        });
+
+        socket.on('notifica_vincita', (data) => {
+            showNotification(data);
+        });
+
+        socket.on('cambio_stato', (data) => {
+            updateStatus(data.status);
+            if (data.status === 'lobby') resetBoard();
+        });
+
+        socket.on('reset_room', () => {
+            resetBoard();
+            updateStatus('lobby');
+            showNumber('-');
+            loadLeaderboard();
+        });
+
+        // ========== UI FUNCTIONS ==========
+
+        function showNumber(num) {
+            const el = document.getElementById('currentNumber');
+            el.classList.remove('pop');
+            void el.offsetWidth;
+            el.textContent = num;
+            el.classList.add('pop');
+        }
+
+        function markNumber(num) {
+            const el = document.getElementById(`num-${num}`);
+            if (el) el.classList.add('active');
+        }
+
+        function unmarkNumber(num) {
+            const el = document.getElementById(`num-${num}`);
+            if (el) el.classList.remove('active');
+        }
+
+        function resetBoard() {
+            document.querySelectorAll('.grid-number').forEach(el => el.classList.remove('active'));
+            showNumber('-');
+        }
+
+        function updateStatus(status) {
+            const badge = document.getElementById('statusBadge');
+            badge.className = `status-badge status-${status}`;
+            badge.textContent = status || 'LOBBY';
+        }
+
+        function showNotification(data) {
+            const el = document.getElementById('winNotification');
+            document.getElementById('winUser').textContent = data.userName;
+            document.getElementById('winType').textContent = data.tipoPremio.toUpperCase() + '!';
+            el.classList.add('show');
+            setTimeout(() => {
+                el.classList.remove('show');
+            }, 4000);
+        }
+
+        function showShareModal() { document.getElementById('shareModal').style.display = 'flex'; }
+        function closeShareModal() { document.getElementById('shareModal').style.display = 'none'; }
+        window.onclick = function (event) { if (event.target == document.getElementById('shareModal')) closeShareModal(); }
+    </script>
+</body>
+
+</html>

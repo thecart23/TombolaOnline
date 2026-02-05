@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>👑 Admin - Tombola</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="chat.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="chat.js"></script>
+    <style>
+        :root {
+            --theme-color: #d32f2f;
+            /* default */
+        }
+
+        .header {
+            background: var(--theme-color);
+            transition: background 0.3s;
+        }
+
+        .number-display {
+            border-color: var(--theme-color);
+            color: var(--theme-color);
+        }
+
+        h2 {
+            color: var(--theme-color);
+        }
+
+        .card {
+            border-top: 4px solid var(--theme-color);
+        }
+
+        /* TABELLONE ADMIN STILE GRIGLIA */
+        #tabellone {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .tabellone-cell {
+            aspect-ratio: 1;
+            background: #fff;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #555;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .tabellone-cell:hover {
+            border-color: var(--theme-color);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .tabellone-cell.chiuso {
+            background: var(--theme-color);
+            border-color: var(--theme-color);
+            color: white;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            transform: scale(1.05);
+            z-index: 10;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            #tabellone {
+                grid-template-columns: repeat(5, 1fr);
+                /* 5 colonne su mobile */
+                gap: 5px;
+            }
+
+            .tabellone-cell {
+                font-size: 1rem;
+                border-width: 1px;
+            }
+
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 1.5rem;
+            }
+
+            .btn {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+
+            /* Tabella utenti scrollabile orizzontalmente già gestita da overflow-x */
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>👑 PANNELLO ADMIN</h1>
+            <p id="roomInfo">Caricamento...</p>
+            <button class="btn" onclick="tornaAlleDashboard()"
+                style="margin-top: 10px; background: rgba(255,255,255,0.2);">← Torna alle Stanze</button>
+        </div>
+
+        <!-- Gestione Stato Stanza -->
+        <div class="card">
+            <h2>🎮 Stato Stanza</h2>
+            <p style="margin-bottom: 15px; color: var(--grigio-scuro);">
+                Controlla lo stato operativo della stanza
+            </p>
+            <div id="statusSelector" style="display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <!-- Caricato dinamicamente -->
+            </div>
+            <div id="statusInfo" style="padding: 1rem; background: #f8f9fa; border-radius: 8px; font-size: 0.9rem;">
+                <!-- Info stato -->
+            </div>
+        </div>
+
+        <!-- Gestione Utenti & Premi -->
+        <div class="card">
+            <h2>📌 Gestione Utenti & Premi</h2>
+            <div class="form-group">
+                <label for="nomeUtente">Nome Persona</label>
+                <input type="text" id="nomeUtente" placeholder="Inserisci nome...">
+            </div>
+            <div class="form-group">
+                <label for="numCartelle">Numero Cartelle (1-12)</label>
+                <input type="number" id="numCartelle" min="1" max="12" value="6" placeholder="6">
+            </div>
+            <button class="btn btn-success" onclick="creaUtente()">➕ Crea Utente</button>
+
+            <div class="mt-20">
+                <h3 style="color: var(--theme-color); margin-bottom: 15px;">Giocatori</h3>
+
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; min-width: 600px;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid #eee; color: #777;">
+                                <th style="padding: 10px; text-align: left;">Utente</th>
+                                <th style="text-align: center;">Ambo (2)</th>
+                                <th style="text-align: center;">Terno (3)</th>
+                                <th style="text-align: center;">Quaterna (4)</th>
+                                <th style="text-align: center;">Cinquina (5)</th>
+                                <th style="text-align: center;">Tombola (10)</th>
+                                <th style="text-align: center;">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody id="utentiList">
+                            <!-- Popolato da JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estrazione Numeri -->
+        <div class="card">
+            <h2>🎲 Estrazione Numeri</h2>
+            <div class="text-center">
+                <button class="btn btn-gold" onclick="estraiNumero()">🎲 ESTRAI NUMERO</button>
+                <p style="margin-top: 15px; color: var(--grigio-scuro); font-style: italic;">
+                    Il numero estratto apparirà nella pagina dedicata di questa stanza
+                </p>
+                <p id="numeroPageLink" style="margin-top: 10px;"></p>
+            </div>
+        </div>
+
+        <!-- Tabellone Admin -->
+        <div class="card">
+            <h2>🟥 Tabellone Admin (Manuale)</h2>
+            <p style="margin-bottom: 15px; color: var(--grigio-scuro);">
+                Clicca sui numeri per chiuderli manualmente. Aggiornato in tempo reale.
+            </p>
+            <div class="tabellone" id="tabellone"></div>
+        </div>
+
+        <!-- Reset -->
+        <div class="card">
+            <h2>🔄 Reset Stanza</h2>
+            <p style="margin-bottom: 15px; color: var(--grigio-scuro);">
+                ⚠️ Questa azione cancellerà tutti i dati di QUESTA STANZA (utenti, PIN, cartelle, numeri estratti)
+            </p>
+            <button class="btn btn-danger" onclick="resetTotale()">🗑️ Reset Stanza</button>
+        </div>
+    </div>
+
+    <script>
+        // Ottieni room_id dall'URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('room');
+
+        if (!roomId) {
+            alert('❌ Nessuna stanza specificata');
+            window.location.href = '/rooms-dashboard.html';
+        }
+
+        // Carica dati iniziali
+        window.addEventListener('DOMContentLoaded', () => {
+            caricaInfoStanza();
+            caricaUtenti();
+            caricaTabellone();
+        });
+
+        // Carica informazioni stanza
+        async function caricaInfoStanza() {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`);
+                const room = await res.json();
+
+                if (res.ok) {
+                    if (room.theme_color) {
+                        document.documentElement.style.setProperty('--theme-color', room.theme_color);
+                    }
+
+                    document.getElementById('roomInfo').innerHTML = `
+            Stanza: <strong>${room.room_name}</strong> | ID: <strong>${room.room_id}</strong> | Admin: <strong>${room.admin_name}</strong>
+          `;
+                    document.getElementById('numeroPageLink').innerHTML = `
+            <div style="display: flex; flex-direction: column; gap: 10px; align-items: center; margin-top: 15px;">
+                <a href="/live.html?room=${encodeURIComponent(roomId)}" target="_blank" class="btn" style="background: var(--theme-color); color: white; text-decoration: none; padding: 10px 20px; border-radius: 25px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0, 0.3); display: inline-flex; align-items: center; gap: 8px;">
+                  🔴 APRI VISTA SPETTATORE LIVE
+                </a>
+                <a href="/numero.html?room=${encodeURIComponent(roomId)}" target="_blank" style="color: #666; font-size: 0.85rem; text-decoration: underline;">
+                  🔢 Apri pagina solo numero (Semplice)
+                </a>
+            </div>
+          `;
+
+                    caricaStatusSelector(room.status || 'lobby');
+
+                    if (!window.tombolaChat) {
+                        window.tombolaChat = new TombolaChat(
+                            roomId,
+                            `${room.admin_name} (Admin)`,
+                            true
+                        );
+                    }
+                } else {
+                    alert('❌ Stanza non trovata');
+                    window.location.href = '/rooms-dashboard.html';
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+            }
+        }
+
+        function caricaStatusSelector(currentStatus) {
+            const statuses = [
+                { value: 'lobby', label: '🟡 LOBBY', desc: 'Utenti possono entrare, ma non giocare' },
+                { value: 'live', label: '🟢 LIVE', desc: 'Partita in corso, interazioni abilitate' },
+                { value: 'terminata', label: '🔴 TERMINATA', desc: 'Partita conclusa, tutto bloccato' }
+            ];
+
+            const selector = document.getElementById('statusSelector');
+            selector.innerHTML = statuses.map(status => {
+                const isActive = status.value === currentStatus;
+                const isDisabled =
+                    (currentStatus === 'terminata') ||
+                    (currentStatus === 'live' && status.value === 'lobby') ||
+                    (currentStatus === 'lobby' && status.value === 'terminata');
+
+                return `
+                    <button 
+                        class="btn ${isActive ? 'btn-success' : ''}" 
+                        onclick="cambiaStato('${status.value}')"
+                        ${isDisabled ? 'disabled' : ''}
+                        style="flex: 1; min-width: 150px; ${isDisabled ? 'opacity: 0.5; cursor: not-allowed;' : ''}"
+                    >
+                        ${status.label}
+                    </button>
+                `;
+            }).join('');
+
+            const currentStatusObj = statuses.find(s => s.value === currentStatus);
+            document.getElementById('statusInfo').innerHTML = `
+                <strong>Stato Attuale:</strong> ${currentStatusObj.label}<br>
+                <strong>Descrizione:</strong> ${currentStatusObj.desc}
+                ${currentStatus === 'terminata' ? '<br><br>⚠️ <strong>Stanza terminata.</strong> Usa il reset per riportarla a Lobby.' : ''}
+            `;
+        }
+
+        async function cambiaStato(newStatus) {
+            if (!confirm(`Vuoi cambiare lo stato della stanza a "${newStatus.toUpperCase()}"?`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newStatus })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    alert(`✅ ${data.message}`);
+                    caricaStatusSelector(newStatus);
+                } else {
+                    alert(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+                alert('❌ Errore di connessione');
+            }
+        }
+
+        function tornaAlleDashboard() {
+            window.location.href = '/rooms-dashboard.html';
+        }
+
+        async function creaUtente() {
+            const nome = document.getElementById('nomeUtente').value.trim();
+            const numCartelle = parseInt(document.getElementById('numCartelle').value);
+
+            if (!nome) {
+                alert('⚠️ Inserisci un nome');
+                return;
+            }
+
+            if (!numCartelle || numCartelle < 1 || numCartelle > 12) {
+                alert('⚠️ Il numero di cartelle deve essere tra 1 e 12');
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/utenti`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, numCartelle })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    alert(`✅ Utente creato!\n\n👤 Nome: ${data.nome}\n🔑 PIN: ${data.pin}\n📋 Cartelle: ${data.cartelle}`);
+                    document.getElementById('nomeUtente').value = '';
+                    document.getElementById('numCartelle').value = '6';
+                    caricaUtenti();
+                } else {
+                    alert('❌ Errore: ' + data.error);
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+                alert('❌ Errore di connessione');
+            }
+        }
+
+        // CARICA UTENTI E PREMI
+        async function caricaUtenti() {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/utenti`);
+                const utenti = await res.json();
+
+                const list = document.getElementById('utentiList');
+
+                if (utenti.length === 0) {
+                    list.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px;">Nessun utente registrato</td></tr>';
+                    return;
+                }
+
+                list.innerHTML = utenti.map(u => `
+                  <tr style="border-bottom: 1px solid #f0f0f0;">
+                    <td style="padding: 10px;">
+                      <div style="font-weight: bold; font-size: 1.05rem;">${u.nome}</div>
+                      <div style="font-size: 0.8rem; color: #666;">PIN: ${u.pin} | 📋 ${u.num_cartelle}</div>
+                      <div style="font-size: 0.85rem; color: var(--theme-color); font-weight: bold;">🏆 Punti: ${u.punti_totali || 0}</div>
+                    </td>
+                    ${['ambo', 'terno', 'quaterna', 'cinquina', 'tombola'].map(premio => `
+                        <td style="text-align: center; vertical-align: middle;">
+                            <input type="checkbox" onchange="togglePremio(${u.id}, '${premio}', this.checked)"
+                             ${u.premi && u.premi.includes(premio) ? 'checked' : ''}
+                             style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--theme-color);">
+                        </td>
+                    `).join('')}
+                    <td style="text-align: center; vertical-align: middle;">
+                      <button class="btn btn-danger" style="padding: 5px 10px; font-size: 0.8rem;" onclick="eliminaUtente(${u.id}, '${u.nome}')">🗑️</button>
+                    </td>
+                  </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Errore:', error);
+            }
+        }
+
+        async function togglePremio(userId, tipoPremio, isChecked) {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/premi`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, tipoPremio, rimuovi: !isChecked })
+                });
+
+                if (res.ok) {
+                    // Aggiorna silenziosamente o ricarica se vuoi vedere i punti aggiornati subito
+                    const data = await res.json();
+                    // Potremmo aggiornare solo i punti nel DOM, ma ricaricare è più sicuro
+                    caricaUtenti();
+                } else {
+                    alert('Errore aggiornamento premio');
+                    caricaUtenti(); // Revert
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function eliminaUtente(id, nome) {
+            if (!confirm(`Eliminare l'utente "${nome}"?`)) return;
+
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/utenti/${id}`, { method: 'DELETE' });
+
+                if (res.ok) {
+                    alert('✅ Utente eliminato');
+                    caricaUtenti();
+                } else {
+                    alert('❌ Errore eliminazione');
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+                alert('❌ Errore di connessione');
+            }
+        }
+
+        async function estraiNumero() {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/estrai`, { method: 'POST' });
+                const data = await res.json();
+
+                if (res.ok) {
+                    // Il socket gestisce l'aggiornamento
+                } else {
+                    alert('❌ ' + data.error);
+                }
+            } catch (error) {
+                console.error('Errore:', error);
+                alert('❌ Errore di connessione');
+            }
+        }
+
+        async function resetTotale() {
+            if (!confirm('ATTENZIONE: Questa operazione eliminerà TUTTI i dati della stanza (utenti, cartelle, estrazioni). Sei sicuro?')) return;
+
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/reset`, { method: 'POST' });
+
+                if (res.ok) {
+                    alert('✅ Stanza resettata completamente');
+                    location.reload();
+                } else {
+                    alert('Errore nel reset');
+                }
+            } catch (error) {
+                alert('Errore connesione');
+            }
+        }
+
+        async function caricaTabellone() {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/tabellone`);
+                const data = await res.json();
+
+                const grid = document.getElementById('tabellone');
+                grid.innerHTML = '';
+
+                for (let i = 1; i <= 90; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'tabellone-cell';
+                    cell.textContent = i;
+                    cell.id = `num-${i}`;
+                    cell.onclick = () => toggleCellaAPI(i);
+                    grid.appendChild(cell);
+                }
+
+                data.forEach(item => {
+                    if (item.chiuso) {
+                        const cell = document.getElementById(`num-${item.numero}`);
+                        if (cell) cell.classList.add('chiuso');
+                    }
+                });
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        async function toggleCellaAPI(numero) {
+            try {
+                const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/tabellone/${numero}`, { method: 'POST' });
+                const data = await res.json();
+                toggleCella(numero, data.chiuso);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function toggleCella(numero, stato) {
+            const cell = document.getElementById(`num-${numero}`);
+            if (cell) {
+                if (stato === undefined) {
+                    cell.classList.toggle('chiuso');
+                } else if (stato) {
+                    cell.classList.add('chiuso');
+                } else {
+                    cell.classList.remove('chiuso');
+                }
+            }
+        }
+
+        const socket = io();
+        socket.emit('join_room', roomId);
+
+        socket.on('aggiorna_tabellone', (data) => {
+            toggleCella(data.numero, data.chiuso);
+        });
+
+        socket.on('numero_estratto', (data) => {
+            toggleCella(data.numero, true);
+        });
+
+        socket.on('reset_room', () => {
+            document.querySelectorAll('.tabellone-cell').forEach(c => c.classList.remove('chiuso'));
+            caricaUtenti(); // Ricarica utenti per azzerare punti graficamente se necessario
+        });
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Accesso Tombola</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="chat.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="chat.js"></script>
+    <style>
+        :root {
+            --theme-color: #d32f2f;
+        }
+
+        body {
+            background-color: #f5f5f5;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Login Card */
+        .login-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 400px;
+            margin: 100px auto;
+        }
+
+        .login-card h1 {
+            margin-top: 0;
+            color: var(--theme-color);
+        }
+
+        .login-card input {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.5rem;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            margin: 20px 0;
+            letter-spacing: 5px;
+        }
+
+        .login-card button {
+            width: 100%;
+            padding: 15px;
+            background: var(--theme-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .login-card button:hover {
+            transform: scale(1.02);
+        }
+
+        /* Dashboard Utente */
+        .hidden {
+            display: none;
+        }
+
+        .user-dashboard {
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            border-left: 5px solid var(--theme-color);
+        }
+
+        .user-info h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: #333;
+        }
+
+        .user-points {
+            background: #fff8e1;
+            color: #f57f17;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            border: 1px solid #ffe082;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .badges-container {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .badge-icon {
+            font-size: 1.5rem;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Cartelle */
+        .cartella {
+            background: white;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            border: 1px solid #eee;
+        }
+
+        .cartella-header {
+            background: var(--theme-color);
+            color: white;
+            padding: 10px 20px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cartella-progress {
+            height: 6px;
+            background: #eee;
+            width: 100%;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #4caf50;
+            width: 0%;
+            transition: width 0.5s ease-out;
+        }
+
+        .prog-text {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        .cartella-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 2px;
+            background: #ddd;
+            padding: 2px;
+        }
+
+        .cartella-cell {
+            aspect-ratio: 1;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            font-weight: 500;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+
+        .cartella-cell.empty {
+            background: #f9f9f9;
+            cursor: default;
+        }
+
+        /* Stati Cella */
+        .cartella-cell.estratto::after {
+            content: '';
+            position: absolute;
+            width: 80%;
+            height: 80%;
+            border: 3px solid #ff9800;
+            /* Cerchio arancione 'da segnare' */
+            border-radius: 50%;
+            opacity: 0.7;
+        }
+
+        .cartella-cell.barrato {
+            background: #333 !important;
+            color: white !important;
+        }
+
+        .cartella-cell.barrato::after {
+            content: none;
+        }
+
+        /* Rimuovi cerchio se barrato */
+
+        @keyframes popIn {
+            from {
+                transform: scale(0);
+            }
+
+            to {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- LOGIN SCREEN -->
+        <div id="loginCard" class="login-card">
+            <h1>🔐 Tombola</h1>
+            <p style="color: #666;">Inserisci il tuo PIN personale</p>
+            <input type="tel" id="pinInput" placeholder="PIN (6 cifre)" maxlength="6"
+                onkeypress="if(event.key==='Enter') login()">
+            <button onclick="login()">ENTRA</button>
+            <p style="margin-top: 20px; font-size: 0.9rem; color: #999;">Non hai un PIN? Chiedi all'Admin della stanza.
+            </p>
+        </div>
+
+        <!-- GAME SCREEN -->
+        <div id="cartelleContainer" class="hidden">
+
+            <!-- Dashboard Utente -->
+            <div class="user-dashboard">
+                <div class="user-info">
+                    <h2 id="nomeUtente">...</h2>
+                    <div class="badges-container" id="userBadges"></div>
+                </div>
+                <div style="text-align: right;">
+                    <div class="user-points">🏆 <span id="puntiUtente">0</span> pt</div>
+                    <button onclick="logout()"
+                        style="background:none; border:none; color: #999; cursor:pointer; font-size:0.8rem; margin-top:5px; text-decoration:underline;">Esci</button>
+                </div>
+            </div>
+
+            <!-- Lista Cartelle -->
+            <div id="cartelleList"></div>
+
+        </div>
+    </div>
+
+    <!-- NOTIFICA VINCITA (Overlay) -->
+    <div id="winOverlay"
+        style="position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; display:flex; align-items:center; justify-content:center; z-index:1000; opacity:0; transition:opacity 0.5s;">
+        <div
+            style="background:rgba(255,215,0,0.95); padding:2rem; border-radius:20px; box-shadow:0 10px 50px rgba(0,0,0,0.5); text-align:center; transform:scale(1.2);">
+            <h1 style="font-size:3rem; margin:0;">🎉</h1>
+            <h2 id="winTitle" style="margin:10px 0; color:#333; font-size:2rem;">HAI VINTO!</h2>
+            <p id="winDesc" style="font-size:1.2rem; font-weight:bold; color:#d32f2f;">AMBO</p>
+        </div>
+    </div>
+
+    <script>
+        let utenteCorrente = null;
+        let numeriEstratti = new Set();
+        let socket = null;
+
+        // LOGIN
+        async function login() {
+            const pin = document.getElementById('pinInput').value.trim();
+            if (pin.length !== 6) return alert('⚠️ Inserisci un PIN valido');
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    utenteCorrente = data;
+
+                    // Setup UI
+                    document.getElementById('loginCard').classList.add('hidden');
+                    document.getElementById('cartelleContainer').classList.remove('hidden');
+                    document.getElementById('nomeUtente').textContent = data.utente.nome;
+
+                    // Carica dati stanza (Tema, Estratti, Punti)
+                    await loadRoomData(data.utente.room_id, data.utente.id);
+
+                    renderCartelle(data.cartelle);
+
+                    // Init Socket
+                    setupSocket(data.utente.room_id);
+
+                    // Init Chat
+                    if (window.TombolaChat) {
+                        window.tombolaChat = new TombolaChat(data.utente.room_id, data.utente.nome, false);
+                    }
+                } else {
+                    alert('❌ ' + data.error);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Errore connessione');
+            }
+        }
+
+        async function loadRoomData(roomId, userId) {
+            // Tema
+            try {
+                const resRoom = await fetch(`/api/rooms/${roomId}`);
+                const room = await resRoom.json();
+                if (room.theme_color) document.documentElement.style.setProperty('--theme-color', room.theme_color);
+            } catch (e) { }
+
+            // Estratti
+            try {
+                const resBoard = await fetch(`/api/rooms/${roomId}/tabellone`);
+                const board = await resBoard.json();
+                numeriEstratti = new Set(board.filter(n => n.chiuso).map(n => n.numero));
+            } catch (e) { }
+
+            // Punti e Badge (Fetch lista utenti per trovare i miei dati aggiornati)
+            updateMyStatus(roomId, userId);
+        }
+
+        async function updateMyStatus(roomId, userId) {
+            try {
+                const res = await fetch(`/api/rooms/${roomId}/utenti`);
+                const utenti = await res.json();
+                const me = utenti.find(u => u.id === userId);
+                if (me) {
+                    document.getElementById('puntiUtente').textContent = me.punti_totali || 0;
+                    renderBadges(me.premi || []);
+                }
+            } catch (e) { }
+        }
+
+        function renderBadges(premi) {
+            const container = document.getElementById('userBadges');
+            const icons = { 'ambo': '🥈', 'terno': '🥉', 'quaterna': '🍀', 'cinquina': '🖐️', 'tombola': '🏆' };
+            container.innerHTML = premi.map(p => `<div class="badge-icon" title="${p.toUpperCase()}">${icons[p] || '🎗️'}</div>`).join('');
+        }
+
+        function setupSocket(roomId) {
+            socket = window.tombolaChat ? window.tombolaChat.socket : io(); // Riutilizza socket chat se c'è
+
+            // Se la chat non l'ha fatto, join room
+            if (!window.tombolaChat) socket.emit('join_room', roomId);
+
+            socket.on('numero_estratto', (data) => {
+                numeriEstratti.add(data.numero);
+                refreshHighlights();
+                updateProgress();
+            });
+
+            socket.on('aggiorna_tabellone', (data) => {
+                if (data.chiuso) numeriEstratti.add(data.numero);
+                else numeriEstratti.delete(data.numero);
+                refreshHighlights();
+                updateProgress();
+            });
+
+            socket.on('reset_room', () => {
+                numeriEstratti.clear();
+                document.querySelectorAll('.cartella-cell').forEach(c => {
+                    c.classList.remove('barrato', 'estratto');
+                    // Rimuovi after element hack? CSS classes handle it
+                });
+                updateProgress();
+                document.getElementById('puntiUtente').textContent = '0';
+                document.getElementById('userBadges').innerHTML = '';
+            });
+
+            socket.on('update_premi', (data) => {
+                // Se sono io
+                if (utenteCorrente && data.userId === utenteCorrente.utente.id) {
+                    // Aggiorna punti e ri-fetch status per i badge completi
+                    document.getElementById('puntiUtente').textContent = data.tot;
+                    updateMyStatus(roomId, utenteCorrente.utente.id);
+
+                    if (!data.rimuovi) {
+                        showWinAnim(data.tipoPremio);
+                    }
+                }
+            });
+        }
+
+        function showWinAnim(tipo) {
+            const el = document.getElementById('winOverlay');
+            document.getElementById('winDesc').textContent = tipo.toUpperCase() + "!";
+            el.style.opacity = '1';
+            setTimeout(() => { el.style.opacity = '0'; }, 3000);
+
+            // Play Audio?
+            // const audio = new Audio('win.mp3'); audio.play(); (Se presente)
+        }
+
+        function renderCartelle(cartelle) {
+            const container = document.getElementById('cartelleList');
+            container.innerHTML = cartelle.map((cartella, idx) => {
+                const cartellaId = `cart-${idx}`;
+                return `
+                  <div class="cartella" id="wrapper-${cartellaId}">
+                    <div class="cartella-header">
+                      <span>📋 Cartella ${cartella.numero}</span>
+                      <span class="prog-text" id="status-${cartellaId}">0/15</span>
+                    </div>
+                    <div class="cartella-progress">
+                        <div class="progress-fill" id="prog-${cartellaId}"></div>
+                    </div>
+                    <div class="cartella-grid" id="${cartellaId}">
+                      ${generateGrid(cartella.dati, cartellaId)}
+                    </div>
+                  </div>
+                `;
+            }).join('');
+
+            refreshHighlights();
+            updateProgress();
+        }
+
+        function generateGrid(dati, cartellaId) {
+            let html = '';
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 9; c++) {
+                    const n = dati[r][c];
+                    if (n === 0) html += '<div class="cartella-cell empty"></div>';
+                    else {
+                        html += `<div class="cartella-cell" data-num="${n}" onclick="toggleCell(this)">${n}</div>`;
+                    }
+                }
+            }
+            return html;
+        }
+
+        function toggleCell(el) {
+            el.classList.toggle('barrato');
+            // Opzionale: notifica server? No, lasciamo client-side per ora
+        }
+
+        function refreshHighlights() {
+            document.querySelectorAll('.cartella-cell[data-num]').forEach(el => {
+                const n = parseInt(el.getAttribute('data-num'));
+                if (numeriEstratti.has(n)) el.classList.add('estratto');
+                else el.classList.remove('estratto');
+            });
+        }
+
+        function updateProgress() {
+            if (!utenteCorrente) return;
+
+            utenteCorrente.cartelle.forEach((c, idx) => {
+                const id = `cart-${idx}`;
+                // Numeri nella cartella
+                const nums = c.dati.flat().filter(n => n > 0);
+                const usciti = nums.filter(n => numeriEstratti.has(n)).length;
+                const perc = (usciti / 15) * 100;
+
+                document.getElementById(`prog-${id}`).style.width = `${perc}%`;
+                document.getElementById(`status-${id}`).textContent = `${usciti}/15`;
+
+                const fill = document.getElementById(`prog-${id}`);
+                if (usciti === 15) fill.style.background = '#4CAF50'; // Win
+                else if (usciti >= 13) fill.style.background = '#FFC107'; // Close
+                else fill.style.background = '#2196F3';
+            });
+        }
+
+        function logout() {
+            if (confirm('Uscire?')) location.reload();
+        }
+    </script>
+</body>
+
+</html>

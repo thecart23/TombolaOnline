@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏠 Dashboard Stanze - Tombola</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .rooms-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Sezione Creazione */
+        .create-room-section {
+            background: white;
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 3rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .create-room-section h2 {
+            margin-bottom: 1.5rem;
+            color: #333;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+        }
+
+        #createRoomForm {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            align-items: end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input {
+            padding: 0.8rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .btn-create {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-create:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .rooms-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .room-card {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .room-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .room-card h3 {
+            margin-bottom: 1rem;
+            color: #333;
+            font-size: 1.5rem;
+        }
+
+        .room-info {
+            margin-bottom: 1rem;
+            color: #666;
+            flex-grow: 1;
+        }
+
+        .room-info p {
+            margin: 0.5rem 0;
+        }
+
+        .room-info strong {
+            color: #333;
+        }
+
+        .room-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-enter {
+            flex: 1;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn-enter:hover {
+            transform: scale(1.05);
+        }
+
+        .btn-delete {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn-delete:hover {
+            transform: scale(1.05);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #999;
+        }
+
+        .empty-state p {
+            font-size: 1.2rem;
+        }
+
+        /* Badge Stato Stanza */
+        .status-badge {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+            align-self: flex-start;
+        }
+
+        .status-lobby {
+            background: linear-gradient(135deg, #f39c12 0%, #f1c40f 100%);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(243, 156, 18, 0.3);
+        }
+
+        .status-live {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(39, 174, 96, 0.3);
+            animation: pulse-live 2s infinite;
+        }
+
+        .status-terminata {
+            background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(192, 57, 43, 0.3);
+        }
+
+        @keyframes pulse-live {
+
+            0%,
+            100% {
+                box-shadow: 0 2px 8px rgba(39, 174, 96, 0.3);
+            }
+
+            50% {
+                box-shadow: 0 2px 16px rgba(39, 174, 96, 0.6);
+            }
+        }
+
+        /* Tooltip */
+        .room-tooltip {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 0.8rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 10;
+            min-width: 200px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .room-card:hover .room-tooltip {
+            opacity: 1;
+        }
+
+        .room-tooltip p {
+            margin: 0.3rem 0;
+            font-size: 0.85rem;
+        }
+
+        .room-tooltip strong {
+            color: #f1c40f;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            margin: 2rem;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="rooms-container">
+        <div class="header">
+            <h1>🏠 Dashboard Stanze</h1>
+            <p>Gestisci le tue stanze tombola</p>
+        </div>
+
+        <!-- Sezione Creazione Nuova Stanza -->
+        <div class="create-room-section">
+            <h2>➕ Crea Nuova Stanza</h2>
+            <div id="createRoomForm">
+                <div class="form-group">
+                    <label for="newRoomName">Nome Stanza</label>
+                    <input type="text" id="newRoomName" placeholder="Es: Tombola di Natale 2024" required>
+                </div>
+                <div class="form-group">
+                    <label for="newRoomId">ID Stanza (univoco)</label>
+                    <input type="text" id="newRoomId" placeholder="Es: natale-2024" required pattern="[a-z0-9-]+"
+                        title="Solo lettere minuscole, numeri e trattini">
+                </div>
+                <div class="form-group">
+                    <label for="newRoomAdmin">Nome Admin</label>
+                    <input type="text" id="newRoomAdmin" placeholder="Il tuo nome" required>
+                </div>
+                <div class="form-group">
+                    <label>Tema Stanza</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="color" id="newRoomColor" value="#d32f2f"
+                            style="height: 40px; width: 60px; padding: 0; border: none; cursor: pointer;">
+                        <small style="color: #666;">Scegli il colore principale</small>
+                    </div>
+                </div>
+                <button class="btn-create" onclick="creaStanza()">Crea Stanza</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">Caricamento stanze...</div>
+        <div class="rooms-grid rooms-list" id="roomsList"></div>
+    </div>
+
+    <script>
+        // Carica lista stanze e rendirizza con stili e dati
+        async function loadRooms() {
+            try {
+                const res = await fetch('/api/rooms');
+                const rooms = await res.json();
+                renderRooms(rooms);
+            } catch (error) {
+                console.error('Errore caricamento:', error);
+                document.getElementById('loading').textContent = 'Errore nel caricamento delle stanze.';
+            }
+        }
+
+        async function creaStanza() {
+            const name = document.getElementById('newRoomName').value;
+            const id = document.getElementById('newRoomId').value;
+            const admin = document.getElementById('newRoomAdmin').value;
+            const color = document.getElementById('newRoomColor').value;
+
+            if (!name || !id || !admin) {
+                alert('Tutti i campi sono obbligatori!');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/rooms', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        roomId: id,
+                        roomName: name,
+                        adminName: admin,
+                        themeColor: color
+                    })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    alert('✅ Stanza creata con successo!');
+                    document.getElementById('newRoomName').value = '';
+                    document.getElementById('newRoomId').value = '';
+                    document.getElementById('newRoomAdmin').value = '';
+                    loadRooms();
+                } else {
+                    alert('❌ Errore: ' + data.error);
+                }
+            } catch (error) {
+                alert('❌ Errore di connessione');
+            }
+        }
+
+        async function deleteRoom(id) {
+            if (!confirm('Sei sicuro di voler eliminare questa stanza? Tutti i dati verranno persi.')) return;
+
+            try {
+                await fetch(`/api/rooms/${id}`, { method: 'DELETE' });
+                loadRooms();
+            } catch (error) {
+                alert('Errore eliminazione');
+            }
+        }
+
+        const statusLabels = {
+            'lobby': '🟡 LOBBY',
+            'live': '🟢 LIVE',
+            'terminata': '🔴 TERMINATA'
+        };
+
+        // Funzione helper per ottenere utenti attivi
+        async function getActiveUsers(roomId) {
+            try {
+                const res = await fetch(`/api/rooms/${roomId}/utenti`);
+                const utenti = await res.json();
+                return utenti.length;
+            } catch { return 0; }
+        }
+
+        async function renderRooms(rooms) {
+            const container = document.getElementById('roomsList');
+            document.getElementById('loading').style.display = 'none';
+
+            if (rooms.length === 0) {
+                container.innerHTML = '<p class="empty-state">Nessuna stanza disponibile. Creane una!</p>';
+                return;
+            }
+
+            const roomsWithCounts = await Promise.all(rooms.map(async r => {
+                const count = await getActiveUsers(r.room_id);
+                return { ...r, activeUsers: count };
+            }));
+
+            container.innerHTML = roomsWithCounts.map(room => {
+                const statusLabel = statusLabels[room.status || 'lobby'];
+                const statusClass = `status-${room.status || 'lobby'}`;
+                const themeColor = room.theme_color || '#d32f2f'; // Fallback
+
+                return `
+                <div class="room-card" style="border-top: 5px solid ${themeColor};">
+                    <div class="room-tooltip">
+                        <strong>Admin:</strong> ${escapeHtml(room.admin_name)}<br>
+                        <strong>Creata:</strong> ${new Date(room.created_at).toLocaleString('it-IT')}<br>
+                        <strong>Utenti:</strong> ${room.activeUsers}<br>
+                        <strong>Stato:</strong> ${room.status || 'lobby'}
+                    </div>
+                    <div class="status-badge ${statusClass}">${statusLabel}</div>
+                    <h3 style="color: ${themeColor}">${escapeHtml(room.room_name)}</h3>
+                    <div class="room-info">
+                        <p>ID: <strong>${escapeHtml(room.room_id)}</strong></p>
+                        <p>Admin: ${escapeHtml(room.admin_name)}</p>
+                        <p><strong>${room.activeUsers}</strong> Giocatori</p>
+                    </div>
+                    <div class="room-actions">
+                        <button class="btn-enter" onclick="window.location.href='/admin-room.html?room=${encodeURIComponent(room.room_id)}'" style="background: ${themeColor}; border:none;">Gestisci ⚙️</button>
+                        <button class="btn-delete" onclick="deleteRoom('${room.room_id}')">🗑️</button>
+                    </div>
+                    <div style="margin-top: 10px; text-align: center;">
+                         <button style="background:white; color:${themeColor}; border:1px solid ${themeColor}; padding: 5px 10px; border-radius: 5px; cursor: pointer;" onclick="window.open('/live.html?room=${encodeURIComponent(room.room_id)}', '_blank')">📺 Apri Live</button>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            if (!text) return text;
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        loadRooms();
+    </script>
+</body>
+
+</html>
